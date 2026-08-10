@@ -1,0 +1,14 @@
+# Entorno virtual de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Índice de Chroma: derivado de data/politicas/, se regenera con ingest.py
+chroma_db/
+
+# Credenciales / configuración local -- nunca subir a git
+.env
+.aws/
+
+# macOS
+.DS_Store
