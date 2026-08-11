@@ -6,6 +6,10 @@ similitud de embeddings, para aislar y validar esta capa por separado.
 
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from langchain_aws import BedrockEmbeddings
 from langchain_chroma import Chroma
 

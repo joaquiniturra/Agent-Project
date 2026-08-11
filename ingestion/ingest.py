@@ -18,6 +18,10 @@ Flujo conceptual (esto es la "Capa de Contexto" del RAG):
 
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv()  # levanta AWS_PROFILE desde .env, para no depender de exportarlo a mano
+
 from langchain_aws import BedrockEmbeddings
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
@@ -84,15 +88,19 @@ def main() -> None:
         region_name=AWS_REGION,
     )
 
-    # from_documents calcula el embedding de cada chunk y los persiste en disco
-    # en CHROMA_DIR. Si la colección ya existe, esto la recrea con los datos
-    # actuales (re-ingesta idempotente para cuando editemos las políticas).
-    vectorstore = Chroma.from_documents(
-        documents=chunks,
-        embedding=embeddings,
+    # from_documents NO reemplaza una colección existente -- le agrega los
+    # chunks nuevos a los que ya había. Corrido dos veces sin este reset,
+    # termina duplicando cada chunk (lo verificamos: 34 originales dos
+    # veces + 5 nuevos = 73 vectores en vez de 39). reset_collection() borra
+    # la colección antes de recrearla, para que correr este script muchas
+    # veces dé siempre el mismo resultado (idempotencia real).
+    vectorstore = Chroma(
         collection_name=COLLECTION_NAME,
+        embedding_function=embeddings,
         persist_directory=str(CHROMA_DIR),
     )
+    vectorstore.reset_collection()
+    vectorstore.add_documents(chunks)
 
     total = vectorstore._collection.count()
     print(f"\nIngesta completa. Vectores en la colección '{COLLECTION_NAME}': {total}")

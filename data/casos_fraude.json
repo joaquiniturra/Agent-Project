@@ -41,6 +41,7 @@
       "cambio_credenciales_reciente_horas": null,
       "beneficiario_nuevo": null,
       "descripcion": "Compra de notebook de alto valor, 30x el promedio histórico, primera compra en esta categoría.",
+      "cliente_tiene_historial_en_categoria": false,
       "etiqueta_referencia": {"accion": "bloquear", "motivo": "Monto >10x promedio sin historial similar, más comercio de categoria alto riesgo sin historial previo."}
     },
     {
@@ -49,20 +50,20 @@
       "monto": 90000,
       "moneda": "CLP",
       "canal": "presencial",
-      "pais_transaccion": "CL",
+      "pais_transaccion": "MX",
       "pais_cliente_residencia": "CL",
       "comercio": "Cafe Starbucks Providencia",
       "categoria_comercio": "restaurante",
       "dispositivo_reconocido": true,
       "ubicacion_reconocida": true,
-      "pais_con_historial_previo": true,
+      "pais_con_historial_previo": false,
       "tiempo_desde_transaccion_anterior_min": 150,
       "monto_promedio_historico_cliente": 85000,
       "transacciones_ultimas_24h": 2,
       "cambio_credenciales_reciente_horas": null,
       "beneficiario_nuevo": null,
       "descripcion": "Transacción anterior fue en Santiago hace 2.5 horas; esta es en Ciudad de México.",
-      "pais_transaccion_anterior": "MX",
+      "pais_transaccion_anterior": "CL",
       "etiqueta_referencia": {"accion": "bloquear", "motivo": "Imposible travel: CL a MX en 2.5h presencial, físicamente imposible."}
     },
     {
@@ -104,7 +105,8 @@
       "transacciones_ultimas_24h": 5,
       "cambio_credenciales_reciente_horas": null,
       "beneficiario_nuevo": null,
-      "descripcion": "Quinta transacción en menos de 40 minutos, todas en comercios distintos, montos bajos.",
+      "descripcion": "Quinta transacción en menos de 9 minutos, todas en comercios distintos, montos bajos.",
+      "transacciones_ultimos_10min": 4,
       "etiqueta_referencia": {"accion": "marcar_revision", "motivo": "4+ transacciones en menos de 10 minutos dispara revisión por velocidad, independiente del monto bajo."}
     },
     {
@@ -233,7 +235,8 @@
       "cambio_credenciales_reciente_horas": null,
       "beneficiario_nuevo": null,
       "descripcion": "Primera compra del cliente en categoría joyería, monto 6x el promedio histórico.",
-      "etiqueta_referencia": {"accion": "marcar_revision", "motivo": "Comercio de alto riesgo sin historial previo del cliente en esa categoría."}
+      "cliente_tiene_historial_en_categoria": false,
+      "etiqueta_referencia": {"accion": "verificar", "motivo": "Comercio de alto riesgo sin historial previo (marcar_revision) PERO el monto es 600% del promedio (>200%), lo que dispara verificación adicional obligatoria — señal más severa que gana."}
     },
     {
       "id_transaccion": "TXN-012",
@@ -254,6 +257,7 @@
       "cambio_credenciales_reciente_horas": null,
       "beneficiario_nuevo": null,
       "descripcion": "Cliente recurrente del mismo casino online hace 8 meses, monto habitual.",
+      "cliente_tiene_historial_en_categoria": true,
       "etiqueta_referencia": {"accion": "aprobar", "motivo": "Comercio de alto riesgo pero con historial recurrente del cliente y monto normal, se trata como riesgo estándar."}
     },
     {
