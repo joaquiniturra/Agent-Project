@@ -6,6 +6,10 @@ __pycache__/
 # Índice de Chroma: derivado de data/politicas/, se regenera con ingest.py
 chroma_db/
 
+# Resultados de corridas de eval: se regeneran corriendo el eval de nuevo.
+# El histórico sirve para comparar antes/después, pero es local, no del repo.
+logs/
+
 # Credenciales / configuración local -- nunca subir a git
 .env
 .aws/
