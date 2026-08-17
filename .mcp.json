@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agente-fraude": {
+      "command": "/Users/eddyiturra/Desktop/Agent-Project/Agent-Project/.venv/bin/python",
+      "args": ["-m", "servidor_mcp.server"],
+      "env": {
+        "PYTHONPATH": "/Users/eddyiturra/Desktop/Agent-Project/Agent-Project"
+      }
+    }
+  }
+}

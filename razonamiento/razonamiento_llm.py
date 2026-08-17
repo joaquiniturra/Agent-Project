@@ -32,28 +32,16 @@ Pila usada acá (todo nuevo respecto al día 2):
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from dotenv import load_dotenv
-
-load_dotenv()
-
-from langchain_aws import BedrockEmbeddings, ChatBedrockConverse
+from langchain_aws import ChatBedrockConverse
 from langchain_chroma import Chroma
 from pydantic import BaseModel, Field
 
+# El cliente de Chroma/Bedrock y sus constantes se mudaron a ingestion.store
+# en el día 4: el servidor MCP es un proceso largo y necesita reutilizar la
+# conexión entre llamadas en vez de reconstruirla cada vez. store también se
+# encarga del load_dotenv().
+from ingestion.store import obtener_llm, obtener_vectorstore
 from razonamiento.reglas import SenalDisparada, evaluar
-
-AWS_REGION = "us-east-1"
-EMBEDDING_MODEL_ID = "amazon.titan-embed-text-v2:0"
-# Inference profile de Bedrock (no un model id pelado) -- confirmado
-# disponible con `aws bedrock list-inference-profiles`. Haiku porque estas
-# tareas (leer pocos chunks + un JSON de transacción, devolver un JSON
-# chico) no necesitan el modelo más grande.
-CHAT_MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
-
-CHROMA_DIR = Path(__file__).resolve().parent.parent / "chroma_db"
-COLLECTION_NAME = "politicas_fraude"
 
 ARCHIVOS_GEOLOCALIZACION = ["02_geolocalizacion.md", "09_referencia_tiempos_viaje.md"]
 
@@ -98,14 +86,7 @@ class ContextoYJustificacion(BaseModel):
 
 
 def _cliente() -> tuple[Chroma, ChatBedrockConverse]:
-    embeddings = BedrockEmbeddings(model_id=EMBEDDING_MODEL_ID, region_name=AWS_REGION)
-    vectorstore = Chroma(
-        collection_name=COLLECTION_NAME,
-        embedding_function=embeddings,
-        persist_directory=str(CHROMA_DIR),
-    )
-    llm = ChatBedrockConverse(model_id=CHAT_MODEL_ID, region_name=AWS_REGION, temperature=0)
-    return vectorstore, llm
+    return obtener_vectorstore(), obtener_llm()
 
 
 def _formatear_chunks(chunks_con_metadata) -> str:
