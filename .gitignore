@@ -1,5 +1,5 @@
-# Entorno virtual de Python
-.venv/
+# Entorno virtual de Python (el glob cubre .venv312, .venv-py39-retirado, etc.)
+.venv*/
 __pycache__/
 *.pyc
 
