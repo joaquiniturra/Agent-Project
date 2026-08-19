@@ -16,3 +16,9 @@ logs/
 
 # macOS
 .DS_Store
+
+# Material interno de Itaú (INFORMACIÓN RESTRINGIDA) — nunca versionar.
+# Las notas del proyecto viven en ~/Documents/itawatch/, fuera de todo repo.
+Itau*
+*transcript*
+*.pdf.txt
