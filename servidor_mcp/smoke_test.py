@@ -46,9 +46,9 @@ async def main(con_bedrock: bool) -> int:
             tools = (await session.list_tools()).tools
             for t in tools:
                 anotaciones = t.annotations
-                solo_lectura = getattr(anotaciones, "read_only_hint", None)
-                print(f"  - {t.name}  (read_only_hint={solo_lectura})")
-                print(f"      params: {sorted(t.input_schema.get('properties', {}))}")
+                solo_lectura = getattr(anotaciones, "readOnlyHint", None)
+                print(f"  - {t.name}  (readOnlyHint={solo_lectura})")
+                print(f"      params: {sorted(t.inputSchema.get('properties', {}))}")
             nombres = {t.name for t in tools}
             assert nombres == {"consultar_politica", "evaluar_transaccion"}, nombres
 
@@ -57,8 +57,8 @@ async def main(con_bedrock: bool) -> int:
                 "consultar_politica",
                 {"pregunta": "¿Cuándo se bloquea una transacción por monto alto?", "k": 2},
             )
-            datos = r.structured_content
-            assert not r.is_error, r.content
+            datos = r.structuredContent
+            assert not r.isError, r.content
             for frag in datos["fragmentos"]:
                 print(f"  -> {frag['politica']} ({frag['archivo']})")
                 print(f"     {frag['texto'][:110]}...")
@@ -66,8 +66,8 @@ async def main(con_bedrock: bool) -> int:
 
             print("\n== 3. evaluar_transaccion con argumentos inválidos ==")
             r = await session.call_tool("evaluar_transaccion", {})
-            print(f"  is_error={r.is_error} (esperado: True)")
-            assert r.is_error, "debería rechazar cuando no se pasa ni id ni transacción"
+            print(f"  isError={r.isError} (esperado: True)")
+            assert r.isError, "debería rechazar cuando no se pasa ni id ni transacción"
 
             if not con_bedrock:
                 print("\n(salteando la evaluación completa; usá --con-bedrock para correrla)")
@@ -75,8 +75,8 @@ async def main(con_bedrock: bool) -> int:
 
             print("\n== 4. evaluar_transaccion end-to-end (reglas + Bedrock + decisión) ==")
             r = await session.call_tool("evaluar_transaccion", {"id_transaccion": "TXN-003"})
-            assert not r.is_error, r.content
-            datos = r.structured_content
+            assert not r.isError, r.content
+            datos = r.structuredContent
             print(json.dumps(datos, ensure_ascii=False, indent=2)[:900])
 
             esperado = _etiqueta_referencia("TXN-003")

@@ -39,14 +39,14 @@ Inspeccionar:       npx @modelcontextprotocol/inspector python -m servidor_mcp.s
 import json
 from pathlib import Path
 
-# `MCPServer` es la API de alto nivel del SDK oficial: se encarga del
+# `FastMCP` es la API de alto nivel del SDK oficial: se encarga del
 # JSON-RPC, del handshake y de derivar el JSON Schema de cada tool desde los
 # type hints. La alternativa (`mcp.server.lowlevel.Server`) obliga a escribir
 # los handlers de list_tools/call_tool y los schemas a mano.
 # Nota de versión: hasta el SDK 1.x esta clase se llamaba `FastMCP` y vivía
 # en `mcp.server.fastmcp`. En 2.0.0 se renombró; la mayoría de los tutoriales
 # que vas a encontrar todavía usan el nombre viejo.
-from mcp.server import MCPServer
+from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
@@ -59,7 +59,7 @@ CASOS_PATH = Path(__file__).resolve().parent.parent / "data" / "casos_fraude.jso
 # El `instructions` es texto que el cliente le muestra al modelo junto con el
 # catálogo de tools: sirve para encuadrar el servidor completo, no una tool
 # suelta. Acá lo uso para dejar fijado el límite entre recomendar y ejecutar.
-mcp = MCPServer(
+mcp = FastMCP(
     "agente-fraude",
     instructions=(
         "Servidor de análisis de fraude sobre transacciones SINTÉTICAS. "
@@ -166,17 +166,20 @@ RECOMENDACION_NO_EJECUCION = (
 )
 
 # Ambas tools son de solo lectura, así que el cliente puede llamarlas sin
-# pedirle permiso al usuario -- eso es lo que comunica `read_only_hint`.
-# `open_world_hint=False` porque el universo de respuestas es un corpus local
+# pedirle permiso al usuario -- eso es lo que comunica `readOnlyHint`.
+# `openWorldHint=False` porque el universo de respuestas es un corpus local
 # y cerrado (data/politicas/), no la web abierta. Los hints son declarativos:
 # le describen la tool al cliente, no la restringen.
 #
-# Ojo con el naming: sobre el cable el protocolo usa camelCase
-# (`readOnlyHint`), pero los modelos Python del SDK 2.0 usan snake_case y la
-# serialización traduce. Pasarle camelCase al constructor NO da error -- los
-# campos se descartan en silencio y quedan las anotaciones vacías. Se detecta
-# solo mirando lo que el cliente realmente recibe (ver smoke_test.py).
-SOLO_LECTURA = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+# Ojo con el naming, que cambia entre versiones del SDK: acá (mcp 1.x) los
+# modelos Python usan camelCase igual que el protocolo (`readOnlyHint`). En
+# mcp 2.0 pasaron a snake_case. La trampa es la misma en las dos direcciones:
+# pasarle el nombre equivocado al constructor NO da error -- Pydantic descarta
+# el campo en silencio y las anotaciones quedan vacías. Solo se detecta
+# verificando lo que el cliente realmente recibe (ver smoke_test.py).
+#
+# Estamos en mcp 1.x y no en 2.0 porque strands-agents exige mcp<2.0.0.
+SOLO_LECTURA = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
 
 @mcp.tool(
