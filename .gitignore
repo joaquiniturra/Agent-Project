@@ -22,3 +22,6 @@ logs/
 Itau*
 *transcript*
 *.pdf.txt
+
+# Veredictos de las corridas batch: se regeneran con batch.py
+salidas/
