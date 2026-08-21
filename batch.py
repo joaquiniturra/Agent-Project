@@ -213,7 +213,19 @@ def _persistir(registro: dict) -> None:
 
 
 def _ya_procesados() -> set[str]:
-    """IDs con un veredicto exitoso previo. Base de la idempotencia."""
+    """IDs con un veredicto exitoso previo. Base de la idempotencia.
+
+    OJO CON EL CRITERIO: no alcanza con "ya lo evalué". Un veredicto vale
+    solo si se produjo con LAS MISMAS instrucciones y EL MISMO modelo. Si
+    cambiaste el system prompt, los veredictos viejos son de otro sistema y
+    hay que rehacerlos -- justo cuando más tentador es saltearlos, porque
+    "ya están".
+
+    Por eso la comparación es contra `PROMPT_SHA` y `CHAT_MODEL_ID`, y por
+    eso el hash se guarda en cada registro. Sin eso, "ya procesado" es una
+    afirmación sobre el pasado que se sigue usando como si fuera del
+    presente.
+    """
     if not SALIDA.exists():
         return set()
     hechos = set()
@@ -224,7 +236,11 @@ def _ya_procesados() -> set[str]:
             reg = json.loads(linea)
         except json.JSONDecodeError:
             continue  # línea truncada por una corrida que murió escribiendo
-        if reg.get("estado") == "ok" and reg.get("id_transaccion"):
+        vigente = (
+            reg.get("prompt_sha") == PROMPT_SHA
+            and reg.get("modelo") == CHAT_MODEL_ID
+        )
+        if vigente and reg.get("estado") == "ok" and reg.get("id_transaccion"):
             hechos.add(reg["id_transaccion"])
     return hechos
 
