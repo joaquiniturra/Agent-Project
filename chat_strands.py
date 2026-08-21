@@ -109,14 +109,47 @@ NEGRITA, FIN = "\033[1m", "\033[0m"
 # exactamente la misma herramienta sin copiarla.
 
 
+def _registrar_fallo(nombre: str, args: dict, exc: Exception) -> dict:
+    """Deja constancia de una tool que explotó, y devuelve el error al modelo.
+
+    Por qué existe: en chat.py el try/except vivía en el loop, que era mío,
+    y ahí mismo se trazaba. Al pasar el loop a Strands perdí ese punto sin
+    darme cuenta -- Strands atrapa la excepción y se la entrega al modelo,
+    así que el agente se entera del fallo pero NOSOTROS no. El resultado es
+    que el único registro del error termina siendo la frase que el modelo
+    elija escribir sobre él, que puede ser cualquier cosa (una vez dijo
+    "throttling" cuando en realidad era el pool de conexiones de boto3).
+
+    Se devuelve un dict en vez de re-lanzar: el modelo recibe un error
+    explícito y estructurado, y nosotros nos quedamos con el original.
+    """
+    detalle = f"{type(exc).__name__}: {exc}"
+    print(f"{ROJO}  · falló {nombre}: {detalle}{FIN}")
+    _trazar({"tool": nombre, "args": args, "error": detalle})
+    return {
+        "estado": "fallo",
+        "error": detalle,
+        "advertencia": (
+            "Esta herramienta falló. No hay resultado. No inventes uno ni "
+            "supongas la causa del fallo: reportá que falló y seguí."
+        ),
+    }
+
+
 @tool(description=herramientas.DESC_CONSULTAR_POLITICA)
 def consultar_politica(pregunta: str, k: int = 4) -> dict:
-    return herramientas.consultar_politica(pregunta, k)
+    try:
+        return herramientas.consultar_politica(pregunta, k)
+    except Exception as exc:  # noqa: BLE001
+        return _registrar_fallo("consultar_politica", {"pregunta": pregunta, "k": k}, exc)
 
 
 @tool(description=herramientas.DESC_EVALUAR_TRANSACCION)
 def evaluar_transaccion(id_transaccion: str) -> dict:
-    resultado = herramientas.evaluar_transaccion(id_transaccion)
+    try:
+        resultado = herramientas.evaluar_transaccion(id_transaccion)
+    except Exception as exc:  # noqa: BLE001
+        return _registrar_fallo("evaluar_transaccion", {"id_transaccion": id_transaccion}, exc)
     # El render se mudó acá adentro, y vale la pena entender por qué:
     # en chat.py lo hacía el loop, porque el loop era mío. Ahora el loop es
     # de Strands, así que el último punto que sigue siendo mío y ve el

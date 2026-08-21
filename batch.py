@@ -130,29 +130,53 @@ GRIS, VERDE, ROJO, AMARILLO, NEGRITA, FIN = (
 # =====================================================================
 
 
-def _construir_tools(deposito: list[dict]):
-    """Arma las tools de este caso, con una lista donde dejan su resultado.
+def _construir_tools(deposito: list[dict], fallos: list[dict]):
+    """Arma las tools de este caso, con dos listas donde depositan.
 
     En `chat_strands.py` el envoltorio imprimía el resultado en pantalla.
     Acá lo guarda en `deposito`. Es el mismo enganche con otro destino:
     cuando el loop es de un framework, el envoltorio de la tool es tu
     último punto de contacto con el dato crudo.
+
+    `fallos` existe porque Strands atrapa las excepciones de las tools y se
+    las entrega al modelo. O sea: el agente se entera del error, nosotros
+    no. Sin esta lista, un fallo de herramienta llega al registro
+    convertido en la frase que el modelo decidió escribir sobre él -- que
+    en la práctica fue un diagnóstico inventado.
     """
+
+    def _fallo(nombre: str, args: dict, exc: Exception) -> dict:
+        detalle = f"{type(exc).__name__}: {exc}"
+        fallos.append({"tool": nombre, "args": args, "error": detalle})
+        return {
+            "estado": "fallo",
+            "error": detalle,
+            "advertencia": (
+                "Esta herramienta falló. No hay resultado. No inventes uno "
+                "ni supongas la causa del fallo."
+            ),
+        }
 
     @tool(description=herramientas.DESC_CONSULTAR_POLITICA)
     def consultar_politica(pregunta: str, k: int = 4) -> dict:
-        return herramientas.consultar_politica(pregunta, k)
+        try:
+            return herramientas.consultar_politica(pregunta, k)
+        except Exception as exc:  # noqa: BLE001
+            return _fallo("consultar_politica", {"pregunta": pregunta, "k": k}, exc)
 
     @tool(description=herramientas.DESC_EVALUAR_TRANSACCION)
     def evaluar_transaccion(id_transaccion: str) -> dict:
-        resultado = herramientas.evaluar_transaccion(id_transaccion)
+        try:
+            resultado = herramientas.evaluar_transaccion(id_transaccion)
+        except Exception as exc:  # noqa: BLE001
+            return _fallo("evaluar_transaccion", {"id_transaccion": id_transaccion}, exc)
         deposito.append(resultado)
         return resultado
 
     return [consultar_politica, evaluar_transaccion]
 
 
-def _construir_agente(deposito: list[dict]) -> Agent:
+def _construir_agente(deposito: list[dict], fallos: list[dict]) -> Agent:
     """Un agente nuevo, sin historial, para un solo caso.
 
     Sin `callback_handler`: no hay nadie mirando la pantalla. Lo que
@@ -165,7 +189,7 @@ def _construir_agente(deposito: list[dict]) -> Agent:
             temperature=0,
             boto_client_config=BOTO_CONFIG,
         ),
-        tools=_construir_tools(deposito),
+        tools=_construir_tools(deposito, fallos),
         system_prompt=herramientas.SYSTEM_PROMPT,
         callback_handler=None,
     )
@@ -231,9 +255,10 @@ def procesar_caso(tx_id: str, run_id: str) -> dict:
     }
     arranque = time.perf_counter()
     deposito: list[dict] = []
+    fallos: list[dict] = []
 
     try:
-        agente = _construir_agente(deposito)
+        agente = _construir_agente(deposito, fallos)
         resultado = agente(PEDIDO.format(tx=tx_id), limits=Limits(turns=MAX_VUELTAS))
         texto = str(resultado)
         stop_reason = resultado.stop_reason
@@ -241,6 +266,7 @@ def procesar_caso(tx_id: str, run_id: str) -> dict:
         return base | {
             "estado": "error",
             "error": f"{type(exc).__name__}: {exc}",
+            "fallos_de_tool": fallos,
             "duracion_s": round(time.perf_counter() - arranque, 2),
         }
 
@@ -249,9 +275,17 @@ def procesar_caso(tx_id: str, run_id: str) -> dict:
     # El agente contestó, pero ¿usó la herramienta? Si no, contestó de
     # memoria: no hay veredicto que persistir, hay un fallo que registrar.
     if not deposito:
+        # Dos causas muy distintas con el mismo síntoma: o la herramienta
+        # falló, o el modelo ni la intentó. Se distinguen en el registro,
+        # porque el arreglo de cada una es otro.
+        motivo = (
+            f"la herramienta falló: {fallos[-1]['error']}" if fallos
+            else "el agente respondió sin llamar a evaluar_transaccion"
+        )
         return base | {
             "estado": "sin_veredicto",
-            "error": "el agente respondió sin llamar a evaluar_transaccion",
+            "error": motivo,
+            "fallos_de_tool": fallos,
             "respuesta_modelo": texto,
             "stop_reason": stop_reason,
             "duracion_s": duracion,
@@ -273,6 +307,7 @@ def procesar_caso(tx_id: str, run_id: str) -> dict:
         # inadvertida para siempre.
         "texto_coherente": accion.lower() in texto.lower(),
         "llamadas_a_tool": len(deposito),
+        "fallos_de_tool": fallos,
         "respuesta_modelo": texto,
         "stop_reason": stop_reason,
         "duracion_s": duracion,
