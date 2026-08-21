@@ -103,7 +103,7 @@ from strands.models import BedrockModel
 from strands.types.agent import Limits
 
 from agente import herramientas
-from ingestion.store import AWS_REGION, CHAT_MODEL_ID
+from ingestion.store import AWS_REGION, BOTO_CONFIG, CHAT_MODEL_ID
 
 # En un job desatendido el log es la única interfaz, así que se baja el
 # ruido de las librerías para que lo que quede sea nuestro.
@@ -160,7 +160,10 @@ def _construir_agente(deposito: list[dict]) -> Agent:
     """
     return Agent(
         model=BedrockModel(
-            model_id=CHAT_MODEL_ID, region_name=AWS_REGION, temperature=0
+            model_id=CHAT_MODEL_ID,
+            region_name=AWS_REGION,
+            temperature=0,
+            boto_client_config=BOTO_CONFIG,
         ),
         tools=_construir_tools(deposito),
         system_prompt=herramientas.SYSTEM_PROMPT,

@@ -81,7 +81,7 @@ from strands.models import BedrockModel
 from strands.types.agent import Limits
 
 from agente import herramientas
-from ingestion.store import AWS_REGION, CHAT_MODEL_ID
+from ingestion.store import AWS_REGION, BOTO_CONFIG, CHAT_MODEL_ID
 
 for _ruidoso in ("botocore", "boto3", "urllib3", "strands", "opentelemetry"):
     logging.getLogger(_ruidoso).setLevel(logging.WARNING)
@@ -215,6 +215,9 @@ def construir_agente(sesion_id: str) -> Agent:
         model_id=CHAT_MODEL_ID,
         region_name=AWS_REGION,
         temperature=0,
+        # El mismo pool ampliado que usa el pipeline: Strands puede
+        # ejecutar varias tools en paralelo y el default de boto3 es 10.
+        boto_client_config=BOTO_CONFIG,
         # Acá también viven `guardrail_id` / `guardrail_version`: Bedrock
         # Guardrails no es un componente aparte, es configuración del modelo.
     )

@@ -22,7 +22,7 @@ Además esto hace que comparar `chat.py` con `chat_strands.py` sea útil: la
 
 from __future__ import annotations
 
-from ingestion.store import obtener_vectorstore
+from ingestion.store import LIMITE_BEDROCK, LOCK_CHROMA, obtener_vectorstore
 from razonamiento.decision import decidir
 from razonamiento.evaluar_caso import cargar_caso
 from razonamiento.razonamiento_llm import evaluar_con_llm
@@ -89,8 +89,38 @@ id_transaccion: ID de un caso del dataset, de TXN-001 a TXN-018.
 La acción devuelta es una RECOMENDACIÓN. Esta herramienta no bloquea nada."""
 
 
+# ---------------------------------------------------------------------
+# Límites de concurrencia
+# ---------------------------------------------------------------------
+# Estos dos candados existen porque un agente puede llamar la misma
+# herramienta muchas veces EN PARALELO. Pedirle "evaluá los 18 casos"
+# dispara 18 tool calls simultáneas, y como cada evaluación hace 2
+# llamadas a Bedrock, eso son 36 pedidos de golpe.
+#
+# Qué se rompe con eso, en orden:
+#   1. El pool de conexiones de boto3 (default 10) se agota.
+#   2. Ampliado el pool, Bedrock throttlea de verdad: hay un límite de
+#      requests por minuto en la cuenta, y 36 concurrentes lo pasan.
+#   3. Chroma es un cliente local con estado compartido; llamarlo desde
+#      muchos hilos a la vez tira errores raros ("Could not connect to
+#      tenant default_tenant", AttributeError, KeyError).
+#
+# La lección: ampliar el pool no arregla nada de fondo, solo mueve la
+# pared más atrás. Lo que hay que acotar es CUÁNTAS operaciones pasan a la
+# vez, y eso se hace donde vive el recurso escaso -- acá, no en el agente,
+# porque el agente no sabe que Bedrock tiene cuota ni que Chroma no es
+# thread-safe.
+#
+# Los candados se importan de ingestion/store.py, donde viven los clientes
+# que protegen. Declararlos acá crearía un segundo juego de candados sobre
+# el mismo recurso -- y dos candados distintos sobre una puerta no cierran.
+
+
 def consultar_politica(pregunta: str, k: int = 4) -> dict:
-    documentos = obtener_vectorstore().as_retriever(search_kwargs={"k": k}).invoke(pregunta)
+    with LOCK_CHROMA:
+        documentos = (
+            obtener_vectorstore().as_retriever(search_kwargs={"k": k}).invoke(pregunta)
+        )
     return {
         "pregunta": pregunta,
         "fragmentos": [
@@ -113,7 +143,12 @@ def evaluar_transaccion(id_transaccion: str) -> dict:
     # cualquier medición posterior queda invalidada.
     caso = {k: v for k, v in caso.items() if k != "etiqueta_referencia"}
 
-    senales_llm, justificacion = evaluar_con_llm(caso)
+    # El semáforo va acá y no adentro de evaluar_con_llm a propósito: acota
+    # cuántas EVALUACIONES enteras corren a la vez, no cuántas llamadas
+    # sueltas. Si acotáramos las llamadas, 18 evaluaciones seguirían
+    # arrancando todas juntas y se pisarían en la cola.
+    with LIMITE_BEDROCK:
+        senales_llm, justificacion = evaluar_con_llm(caso)
     resultado = decidir(caso, senales_llm=senales_llm)
 
     return {

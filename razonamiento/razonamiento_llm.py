@@ -40,7 +40,7 @@ from pydantic import BaseModel, Field
 # en el día 4: el servidor MCP es un proceso largo y necesita reutilizar la
 # conexión entre llamadas en vez de reconstruirla cada vez. store también se
 # encarga del load_dotenv().
-from ingestion.store import obtener_llm, obtener_vectorstore
+from ingestion.store import LOCK_CHROMA, obtener_llm, obtener_vectorstore
 from razonamiento.reglas import SenalDisparada, evaluar
 
 ARCHIVOS_GEOLOCALIZACION = ["02_geolocalizacion.md", "09_referencia_tiempos_viaje.md"]
@@ -139,7 +139,9 @@ def _generar_contexto_y_justificacion(
     llm: ChatBedrockConverse,
 ) -> ContextoYJustificacion:
     query = f"{transaccion.get('descripcion', '')} Canal: {transaccion.get('canal')}."
-    chunks_docs = vectorstore.as_retriever(search_kwargs={"k": 6}).invoke(query)
+    # Serializado: Chroma no tolera consultas concurrentes (ver store.py).
+    with LOCK_CHROMA:
+        chunks_docs = vectorstore.as_retriever(search_kwargs={"k": 6}).invoke(query)
     chunks = [(c.page_content, c.metadata) for c in chunks_docs]
 
     senales_texto = "\n".join(
