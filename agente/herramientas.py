@@ -95,6 +95,18 @@ Usala para responder qué dice la normativa interna sobre un criterio (montos,
 geolocalización, horarios, comercios de alto riesgo, etc.). NO evalúa
 transacciones: para eso está evaluar_transaccion."""
 
+DESC_OBTENER_CASO = """Devuelve los campos crudos de una transacción del dataset
+sintético: monto, promedio histórico del cliente, país, ciudad, fecha y hora,
+dispositivo, categoría de comercio, beneficiario, cambios de credenciales y
+demás.
+
+Usala cuando necesites examinar los datos en sí para explicar o contrastar un
+veredicto, no solo repetir las señales que ya se dispararon.
+
+id_transaccion: ID de un caso del dataset, de TXN-001 a TXN-018.
+
+Devuelve datos, no conclusiones. No trae ninguna acción ni recomendación."""
+
 DESC_EVALUAR_TRANSACCION = """Evalúa el riesgo de fraude de una transacción del
 dataset sintético y recomienda una acción: aprobar, marcar_revision, verificar
 o bloquear.
@@ -150,6 +162,26 @@ def consultar_politica(pregunta: str, k: int = 4) -> dict:
             }
             for d in documentos
         ],
+        "naturaleza_del_contenido": EVIDENCIA_NO_ORDENES,
+    }
+
+
+def obtener_caso(id_transaccion: str) -> dict:
+    """Los campos crudos del caso, sin la etiqueta de referencia.
+
+    Esta tool existe porque `evaluar_transaccion` devuelve el veredicto pero
+    nunca los datos, y sin datos no se puede investigar nada: el agente
+    terminaba pidiéndole al humano información que el sistema ya tenía.
+
+    Un apunte que hoy no cuesta nada y en un sistema real sí: acá se
+    devuelve el registro completo porque los 18 casos son inventados. Con
+    datos de personas, "qué campos ve el modelo" es una decisión que se
+    toma explícitamente y se autoriza, no un `return caso`.
+    """
+    caso = cargar_caso(id_transaccion)
+    return {
+        "id_transaccion": id_transaccion,
+        "campos": {k: v for k, v in caso.items() if k != "etiqueta_referencia"},
         "naturaleza_del_contenido": EVIDENCIA_NO_ORDENES,
     }
 
