@@ -143,11 +143,25 @@ class PedidoInvestigacion(BaseModel):
     motivo. Es una decisión chica con consecuencias -- cuanto menos
     contexto cruza la frontera, menos posibilidades hay de que el segundo
     agente se ancle en la conclusión del primero en vez de mirar los datos.
+
+    Pero ojo con aplicar esa idea de más, porque ya me pasó: la primera
+    versión de este contrato tampoco mandaba `senales_ya_disparadas`, y el
+    investigador -- al que se le pide justamente que encuentre lo que las
+    reglas NO vieron -- no tenía forma de saber qué habían visto. Resultado:
+    reportaba R12 y R17 como hallazgos propios.
+
+    La distinción que me faltaba: **una conclusión ajena ancla, un dato
+    ajeno informa.** El veredicto del triage es lo primero y se recorta; las
+    señales de las reglas son lo segundo y tienen que cruzar.
     """
 
     id_transaccion: str
     motivo_del_pedido: str
     accion_preliminar: Accion
+    senales_ya_disparadas: list[dict] = Field(
+        default_factory=list,
+        description="Lo que el motor de reglas YA detectó. No lo repitas como hallazgo.",
+    )
 
 
 class SenalNueva(BaseModel):

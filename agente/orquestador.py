@@ -170,6 +170,9 @@ def procesar(id_transaccion: str, id_correlacion: str | None = None) -> dict:
                 id_transaccion=id_transaccion,
                 motivo_del_pedido=motivo,
                 accion_preliminar=accion_preliminar,
+                # Sin esto, al investigador se le pide encontrar lo que las
+                # reglas no vieron sin decirle qué vieron.
+                senales_ya_disparadas=[s._asdict() for s in senales_reglas],
             ))
             # Las señales del investigador se convierten al mismo tipo que
             # usan las reglas. `decidir()` no distingue el origen de una
