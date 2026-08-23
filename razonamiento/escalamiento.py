@@ -47,6 +47,7 @@ sin señales, o bloqueado con evidencia convergente. Todo lo demás sí.
 
 from __future__ import annotations
 
+from razonamiento.decision import ORDEN_SEVERIDAD
 from razonamiento.reglas import SenalDisparada
 
 # Versión de este criterio. Se registra en la traza junto a cada decisión,
@@ -87,3 +88,30 @@ def requiere_profundizacion(
         f"zona gris: acción preliminar '{accion_preliminar}' con "
         f"{len(senales)} señal(es); la evidencia disponible no cierra el caso"
     )
+
+
+def severidad_de_hallazgo(accion_preliminar: str) -> str:
+    """Cuánto vale una señal que encontró el investigador. LA ASIGNA EL CÓDIGO.
+
+    Por qué existe esta función y no un campo en el schema del modelo: la
+    primera versión dejaba que el investigador eligiera la severidad de su
+    propio hallazgo. El mismo caso salía `verificar` en una corrida y
+    `bloquear` en otra -- o sea, el LLM fijaba la acción final por la puerta
+    de atrás, y encima de forma inestable.
+
+    El criterio: **un hallazgo sube exactamente un nivel.** El modelo aporta
+    el hecho de que hay algo nuevo; cuánto pesa ese algo lo decide este
+    archivo, que está en git y se puede revisar en un diff.
+
+    Es el mismo mecanismo que ya usa `decision.py` para el escalamiento por
+    horario inusual, y la misma división que usa `razonamiento_llm.py`, donde
+    el modelo devuelve un booleano y el `accion="bloquear"` está escrito en
+    Python.
+
+    LIMITACIÓN CONOCIDA: un hallazgo que en rigor justificara subir dos
+    niveles se queda corto. En este dataset no aparece ninguno. Si aparece,
+    el arreglo es acá, en una línea, y queda en el historial -- que es
+    exactamente la propiedad que se compra al sacar el criterio del prompt.
+    """
+    idx = ORDEN_SEVERIDAD.index(accion_preliminar)
+    return ORDEN_SEVERIDAD[min(idx + 1, len(ORDEN_SEVERIDAD) - 1)]
