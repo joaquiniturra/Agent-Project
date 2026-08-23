@@ -55,7 +55,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Las cuatro acciones del sistema. Se importan de un solo lugar para que
 # nadie las vuelva a escribir a mano en un cuarto archivo.
@@ -186,6 +186,14 @@ class HallazgoInvestigador(BaseModel):
         description="Citas textuales de política, con el archivo del que salieron",
     )
     resumen: str = Field(description="Qué mirasteis y qué concluís, en dos o tres frases")
+
+    # Bedrock a veces devuelve `null` en vez de `[]` para una lista vacía, y
+    # Pydantic lo rechaza aunque haya default. Normalizar acá es más barato
+    # que descubrirlo con un ValidationError a mitad de un lote.
+    @field_validator("senales_nuevas", "evidencia", mode="before")
+    @classmethod
+    def _null_es_lista_vacia(cls, v):
+        return v if v is not None else []
 
 
 # =====================================================================
