@@ -69,7 +69,11 @@ from agente.contratos import (
 )
 from ingestion.store import CHAT_MODEL_ID
 from razonamiento.decision import decidir
-from razonamiento.escalamiento import VERSION_REGLA, requiere_profundizacion
+from razonamiento.escalamiento import (
+    VERSION_REGLA,
+    requiere_profundizacion,
+    severidad_de_hallazgo,
+)
 from razonamiento.evaluar_caso import cargar_caso
 from razonamiento.reglas import SenalDisparada
 
@@ -177,8 +181,11 @@ def procesar(id_transaccion: str, id_correlacion: str | None = None) -> dict:
             # Las señales del investigador se convierten al mismo tipo que
             # usan las reglas. `decidir()` no distingue el origen de una
             # señal, solo su severidad -- y eso es lo que la hace auditable.
+            # La severidad NO viene del modelo: la calcula el código. Ver
+            # `severidad_de_hallazgo` para por qué.
+            severidad = severidad_de_hallazgo(accion_preliminar)
             senales_nuevas = [
-                SenalDisparada(s.regla_id, s.politica_fuente, s.descripcion, s.accion)
+                SenalDisparada(s.regla_id, s.politica_fuente, s.descripcion, severidad)
                 for s in hallazgo.senales_nuevas
             ]
             traza("investigador", prompt_sha=investigador.PROMPT_SHA,

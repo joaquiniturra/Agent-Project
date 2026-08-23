@@ -180,7 +180,21 @@ class SenalNueva(BaseModel):
         description="Archivo de política que respalda esta señal. Si no hay ninguno, no inventes la señal."
     )
     descripcion: str = Field(description="Qué encontraste, en una frase, con el dato concreto")
-    accion: Accion = Field(description="Qué acción justifica ESTA señal por sí sola")
+
+    # NO hay campo de acción ni de severidad, y es a propósito.
+    #
+    # La primera versión sí lo tenía, y el resultado fue que el mismo caso
+    # daba `verificar` en una corrida y `bloquear` en otra: el modelo elegía
+    # la severidad de su propio hallazgo y `decidir()` tomaba el máximo, así
+    # que el LLM terminaba fijando la acción final por la puerta de atrás.
+    #
+    # El patrón correcto ya estaba en el repo: en `razonamiento_llm.py` el
+    # modelo devuelve un BOOLEANO (`imposible_travel: bool`) y el
+    # `accion="bloquear"` está escrito en Python. **El modelo detecta la
+    # condición, el código asigna la consecuencia.**
+    #
+    # Sacar el campo es más fuerte que pedir por prompt que no lo use: no se
+    # puede elegir algo que no existe en el schema.
 
 
 class HallazgoInvestigador(BaseModel):
